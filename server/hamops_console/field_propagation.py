@@ -1,7 +1,8 @@
 """Propagation block (contract section 4), Field Mode: the console rates the bands itself.
 
 Built 2026-11-17 on Ham Shack Automation's field engine (copy in fieldengine/, from
-n4mi-shack-server 4872101; model 2026-11-17-v3, Field Day scale 2026-11-17-fd1). At home
+n4mi-shack-server e82993d since 2026-12-13; model 2026-12-13-v3.1, Field Day scale
+2026-11-17-fd1; first copy 4872101, model 2026-11-17-v3). At home
 the console relays PropMon (propagation.py); in the field it fetches PropMon's own inputs
 and runs the same model for the operating site, so the time of day follows the sun where
 the station is:
@@ -16,8 +17,10 @@ never waits on a hotspot; the bands are re-rated on every request from the last 
 because the time of day moves. Freshness counts from the last good HamQSL reply.
 
 Scale: the DX scale (all ten bands) normally; the Field Day scale (North America reach,
-160/80/40/20/15/10/6 m) while the Field Day operating profile is on. Missing SFI or K gives
-"Band ratings unavailable", never ten POOR bands. 6m on the Field Day scale is always poor
+160/80/40/20/15/10/6 m) while the Field Day operating profile is on. Missing SFI or K, or an SFI the
+engine rejects as bad data (not a number, or below the model's `sfi_floor`, 50; HamQSL once
+sent 0), gives "Band ratings unavailable", never ten POOR bands; a rejected SFI is shown as
+"--", and `ratings_unavailable_reason` says which ("bad_solar_flux" or "no_k_index"). 6m on the Field Day scale is always poor
 with a note (sporadic E can't be forecast). The block says which scale and model rated it,
 and gives the scale's own meanings for the Help panel.
 
@@ -161,6 +164,11 @@ def rate(figures, kp_history, now, lat, lon, tz, model, scale):
     """Figures + Kp history -> the contract's data fields for this site and moment."""
     r = engine.rate_all(figures.get("sfi"), figures.get("k_index"), kp_history, now, lat, lon, tz,
                         model, scale)
+    sfi = engine.usable_sfi(figures.get("sfi"), model)   # None when missing or rejected as bad data
+    if r["available"]:
+        reason = None
+    else:
+        reason = "bad_solar_flux" if sfi is None else "no_k_index"
     bands = []
     period = None
     for b in r["bands"]:
@@ -174,12 +182,13 @@ def rate(figures, kp_history, now, lat, lon, tz, model, scale):
     active, ends = recovery(kp_history, now, model)
     meanings = model["field_day"]["meanings"] if scale == "field_day" else DX_MEANINGS
     return {
-        "sfi": figures.get("sfi"), "sunspots": figures.get("sunspots"),
+        "sfi": sfi, "sunspots": figures.get("sunspots"),
         "a_index": figures.get("a_index"), "k_index": figures.get("k_index"),
         "xray": figures.get("xray"), "solar_wind_kms": figures.get("solar_wind_kms"),
         "bands": bands,
         "summary": None,
         "ratings_available": r["available"],
+        "ratings_unavailable_reason": reason,
         "period": period,
         "recovery_active": active,
         "recovery_ends": freshness.iso(ends),
@@ -312,6 +321,7 @@ def _usable_zone(tz):
 def _empty(scale):
     return {"sfi": None, "sunspots": None, "a_index": None, "k_index": None, "xray": None,
             "solar_wind_kms": None, "bands": [], "summary": None, "ratings_available": None,
+            "ratings_unavailable_reason": None,
             "period": None, "recovery_active": None, "recovery_ends": None, "scale": scale,
             "scale_version": None, "model_version": None, "meanings": None}
 

@@ -158,6 +158,36 @@ class Propagation(unittest.TestCase):
             self.assertIsNone(d["summary"])
             self.assertEqual(d["sfi"], 95, "solar figures still shown")
 
+    def test_noaa_fallback_reason(self):
+        d = translate(dict(PROPMON_SAMPLE, source="noaa", summary="Data unavailable"))
+        self.assertEqual(d["ratings_unavailable_reason"], "hamqsl_unreachable")
+        self.assertIsNone(translate(PROPMON_SAMPLE)["ratings_unavailable_reason"])
+
+    def test_bad_sfi_guard_means_ratings_unavailable(self):
+        """HSA-035: HamQSL's SFI missing, not a number or below 50. `source` stays
+        "hamqsl", `solar.sfi` and `geomagnetic.penalty` are null."""
+        solar = dict(PROPMON_SAMPLE["solar"], sfi=None)
+        geo = dict(PROPMON_SAMPLE.get("geomagnetic") or {}, penalty=None)
+        raw = dict(PROPMON_SAMPLE, source="hamqsl", summary="Data unavailable",
+                   ratings_available=False, solar=solar, geomagnetic=geo)
+        d = translate(raw)
+        self.assertFalse(d["ratings_available"])
+        self.assertEqual(d["ratings_unavailable_reason"], "bad_solar_flux")
+        self.assertEqual({b["rating"] for b in d["bands"]}, {None}, "no band shown as poor")
+        self.assertIsNone(d["summary"])
+        self.assertIsNone(d["sfi"])
+        self.assertEqual(d["k_index"], 1, "other figures still shown")
+
+    def test_propmon_flag_alone_is_enough(self):
+        d = translate(dict(PROPMON_SAMPLE, ratings_available=False))
+        self.assertFalse(d["ratings_available"])
+        self.assertEqual(d["ratings_unavailable_reason"], "bad_solar_flux")
+
+    def test_old_signs_still_count_if_flag_says_true(self):
+        for raw in (dict(PROPMON_SAMPLE, ratings_available=True, source="noaa"),
+                    dict(PROPMON_SAMPLE, ratings_available=True, summary="Data unavailable")):
+            self.assertFalse(translate(raw)["ratings_available"])
+
     def test_odd_period_and_recovery_ignored(self):
         d = translate(dict(PROPMON_SAMPLE, period="afternoon",
                            geomagnetic={"recovery_active": "yes", "recovery_ends": "soon"}))

@@ -66,7 +66,7 @@ No network or Pi needed. The service, weather, forecast and alert tests need Fla
 
 `server/hamops_console/nws_text.py` is ported from N4MI's [Weather Sentinel](https://github.com/N4MI73/n4mi-weather-sentinel), so Field Mode alerts read the same as the alerts Weather Sentinel provides at home.
 
-`server/hamops_console/fieldengine/` is Ham Shack Automation's PropMon field engine from [n4mi-shack-server](https://github.com/N4MI73/n4mi-shack-server) (`field-engine/`, commit `4872101`), so Field Mode rates bands with the same model as PropMon at home; its README lists what was changed in this copy.
+`server/hamops_console/fieldengine/` is Ham Shack Automation's PropMon field engine from [n4mi-shack-server](https://github.com/N4MI73/n4mi-shack-server) (`field-engine/`, commit `e82993d`, model `2026-12-13-v3.1`; first copied at `4872101`), so Field Mode rates bands with the same model as PropMon at home; its README lists what was changed in this copy.
 
 Data sources: [NOAA/NWS](https://www.weather.gov) (alerts, forecasts, observations, NOAA Weather Radio listings), [NOAA SWPC](https://www.swpc.noaa.gov), [NOAA GOES Geostationary Lightning Mapper](https://registry.opendata.aws/noaa-goes/) (Field Mode lightning), [HamQSL](https://www.hamqsl.com).
 

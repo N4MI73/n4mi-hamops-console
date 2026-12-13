@@ -69,6 +69,20 @@ def test_unavailable():
     assert r["available"] is False and r["bands"] == [] and r["scale"] == "field_day"
 
 
+def test_sfi_floor():
+    """SFI missing, not a number, or below sfi_floor -> unavailable (2026-12-13)."""
+    model = fe.load_model()
+    vec = json.load(open(os.path.join(HERE, "test_vectors.json"), encoding="utf-8"))
+    em = vec["em83"]
+    for c in vec["unavailable"]:
+        r = fe.rate_all(c["sfi"], c["k_index"], [], _t(c["when_utc"]), em["lat"], em["lon"], em["tz"], model, c["scale"])
+        exp = c["expected"]
+        assert (r["available"], r["penalty"], r["bands"]) == (exp["available"], exp["penalty"], exp["bands"]), (c["sfi"], c["scale"])
+    for c in vec["available_at_floor"]:
+        r = fe.rate_all(c["sfi"], c["k_index"], [], _t(c["when_utc"]), em["lat"], em["lon"], em["tz"], model, c["scale"])
+        assert r["available"] is True and len(r["bands"]) == 10
+
+
 if __name__ == "__main__":
     m = fe.load_model()
     vec = json.load(open(os.path.join(HERE, "test_vectors.json"), encoding="utf-8"))
@@ -78,5 +92,6 @@ if __name__ == "__main__":
     nf = len(vec["field_day"]["em83"]) + len(vec["field_day"]["elsewhere"])
     test_bad_scale()
     test_unavailable()
+    test_sfi_floor()
     print(f"OK: {n} dx vectors match (model {m['model_version']}); "
           f"{nf} field_day vectors match (scale {m['field_day']['version']})")

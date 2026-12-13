@@ -12,10 +12,14 @@ first). This module only reads it and translates it to the console's contract:
     frequency first within each group (Dan, 2026-11-01);
   - `period` (dawn / day / dusk / night: the 40m-6m time of day where PropMon
     rates) is passed through for the "NOW · DAYTIME" heading;
-  - **NOAA fallback:** when HamQSL is down PropMon rates from NOAA data,
-    every band reads poor and `summary` is "Data unavailable". That is not a
-    real all-poor state, so `ratings_available` becomes False and every
-    band's rating null; the solar figures are still shown;
+  - **Ratings unavailable:** PropMon stops rating in two cases: its NOAA
+    fallback (HamQSL down; `source` "noaa") and, since HSA-035 (December
+    2026), a missing, non-numeric or below-50 SFI from HamQSL (`source`
+    stays "hamqsl", `solar.sfi` null). Either way every band reads poor and
+    `summary` is "Data unavailable". That is not a real all-poor state, so
+    `ratings_available` becomes False, every band's rating null, and
+    `ratings_unavailable_reason` says which case it is for the screens'
+    wording; the solar figures are still shown;
   - `recovery_active` / `recovery_ends`: PropMon holds ratings down for 12
     hours after a 3-hour Kp of 5 or more, so an all-poor screen after a storm
     can be explained rather than look like a fault;
@@ -52,10 +56,25 @@ def _band_mhz(name):
 
 
 def ratings_available(raw):
-    """False on PropMon's NOAA fallback (HamQSL down), where every band reads
-    poor whatever the real conditions are."""
+    """False when PropMon isn't really rating, where every band reads poor
+    whatever the real conditions are. PropMon v2's own `ratings_available`
+    (added with HSA-035) is the main test; the older signs (`source` "noaa",
+    `summary` "Data unavailable") still count, so an older PropMon, or one
+    without the field, is read the same way."""
     raw = raw if isinstance(raw, dict) else {}
+    if raw.get("ratings_available") is False:
+        return False
     return not (raw.get("source") == "noaa" or raw.get("summary") == "Data unavailable")
+
+
+def unavailable_reason(raw):
+    """Why ratings are unavailable, for the screens' wording: "hamqsl_unreachable"
+    (PropMon's NOAA fallback; figures from NOAA) or "bad_solar_flux" (HamQSL
+    answered but its SFI was missing or invalid). None while ratings are available."""
+    raw = raw if isinstance(raw, dict) else {}
+    if ratings_available(raw):
+        return None
+    return "hamqsl_unreachable" if raw.get("source") == "noaa" else "bad_solar_flux"
 
 
 def translate(raw):
@@ -94,6 +113,7 @@ def translate(raw):
         "bands": bands,
         "summary": summary if isinstance(summary, str) and available else None,
         "ratings_available": available,
+        "ratings_unavailable_reason": unavailable_reason(raw),
         "period": period if period in PERIODS else None,
         "recovery_active": recovery if isinstance(recovery, bool) else None,
         "recovery_ends": freshness.iso(ends),

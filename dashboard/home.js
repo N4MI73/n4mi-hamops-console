@@ -161,7 +161,9 @@ function renderPropagation() {
     return cell;
   }));
   $("prop-extra").textContent = show && p.ratings_available === false
-    ? (p.source === "PropMon" ? "Band ratings unavailable: PropMon can't reach HamQSL" : "Band ratings unavailable: no solar flux or K from HamQSL")
+    ? (p.ratings_unavailable_reason === "bad_solar_flux" ? "Band ratings unavailable: no valid SFI from HamQSL"
+      : p.source !== "PropMon" ? "Band ratings unavailable: no K index from HamQSL"
+      : "Band ratings unavailable: PropMon can't reach HamQSL")
     : show && p.recovery_active === true && p.recovery_ends
     ? `Storm recovery until ${clockPair(p.recovery_ends)}`
     : show

@@ -1,6 +1,8 @@
 {
-  "model_version": "2026-11-17-v3",
-  "description": "PropMon band-rating model (Ham Shack Automation). score = SFI x geomagnetic penalty, compared with each band's [fair, good] thresholds for its time of day. Shared with the Ham Ops Console's Field Mode engine; change it here, then bump model_version. v3 (2026-11-17): tuned against ten days of N4MI's SSB/FT8 sweeps, PSKReporter reports heard in EM83 and logged contacts — 10m/12m/15m thresholds lowered, 40m dawn stricter and day easier, softer storm penalties.",
+  "model_version": "2026-12-13-v3.1",
+  "description": "PropMon band-rating model (Ham Shack Automation). score = SFI x geomagnetic penalty, compared with each band's [fair, good] thresholds for its time of day. Shared with the Ham Ops Console's Field Mode engine; change it here, then bump model_version. v3 (2026-11-17): tuned against ten days of N4MI's SSB/FT8 sweeps, PSKReporter reports heard in EM83 and logged contacts — 10m/12m/15m thresholds lowered, 40m dawn stricter and day easier, softer storm penalties. v3.1 (2026-12-13): thresholds unchanged; adds sfi_floor.",
+  "sfi_floor": 50,
+  "sfi_floor_note": "An SFI that is missing, not a number, or below sfi_floor is treated as bad data: ratings unavailable, not ten POOR bands (HamQSL sent SFI 0 on 2026-11-19/20). The lowest daily SFI in the recorder data is 87.",
   "time_of_day": {
     "dawn_dusk_half_width_hours": 1,
     "civil_twilight_bands": ["160m"],

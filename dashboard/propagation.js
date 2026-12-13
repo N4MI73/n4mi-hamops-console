@@ -46,7 +46,9 @@ function ratingsNote(p) {
   const field = p && p.source !== "PropMon" && p.scale;
   if (field) {
     if (p.ratings_available === false)
-      return "HamQSL isn't sending solar flux and K just now, so the bands aren't rated.";
+      return p.ratings_unavailable_reason === "bad_solar_flux"
+        ? "HamQSL's solar flux is missing or invalid just now, so the bands aren't rated."
+        : "HamQSL isn't sending the K index just now, so the bands aren't rated.";
     const where = p.rated_for ? ` for ${p.rated_for}` : "";
     return p.scale === "field_day"
       ? `Field Day ratings${where}: North America reach, from solar flux, K index and time of day`
@@ -56,7 +58,9 @@ function ratingsNote(p) {
   const square = typeof st.grid === "string" && /^[A-R]{2}\d{2}/i.test(st.grid)
     ? st.grid.slice(0, 2).toUpperCase() + st.grid.slice(2, 4) : null;
   if (p && p.ratings_available === false)
-    return "PropMon can't reach HamQSL just now, so it isn't rating bands. Figures from NOAA.";
+    return p.ratings_unavailable_reason === "bad_solar_flux"
+      ? "HamQSL's solar flux is missing or invalid just now, so PropMon isn't rating bands."
+      : "PropMon can't reach HamQSL just now, so it isn't rating bands. Figures from NOAA.";
   return square ? `Ratings for ${square} from solar flux, K index and time of day`
                 : "Band ratings from PropMon: solar flux, K index and time of day";
 }

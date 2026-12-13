@@ -98,7 +98,7 @@ class Rating(unittest.TestCase):
         src, _ = make(Net(), NOON)
         b = src.block()
         self.assertEqual(b["status"], "ok")
-        self.assertEqual((b["scale"], b["model_version"], b["ratings_available"]), ("dx", "2026-11-17-v3", True))
+        self.assertEqual((b["scale"], b["model_version"], b["ratings_available"]), ("dx", "2026-12-13-v3.1", True))
         self.assertEqual(len(b["bands"]), 10)
         self.assertEqual((b["period"], b["sfi"], b["k_index"], b["rated_for"]), ("day", 123, 1, "FM18"))
         self.assertEqual(b["source"], "HamQSL + NOAA SWPC")
@@ -175,6 +175,27 @@ class Rating(unittest.TestCase):
         b = src.block()
         self.assertEqual((b["ratings_available"], b["bands"]), (False, []))
 
+    def test_bad_sfi_is_unavailable_and_shown_as_dashes(self):
+        """HSA-035 / model 2026-12-13-v3.1: HamQSL once sent SFI 0. Not a number or below
+        sfi_floor -> no ratings, SFI shown as '--', reason given."""
+        for bad in (b"0", b"49", b"n/a"):
+            src, _ = make(Net(hamqsl=HAMQSL.replace(b"<solarflux>123</solarflux>", b"<solarflux>" + bad + b"</solarflux>")), NOON)
+            b = src.block()
+            self.assertEqual((b["ratings_available"], b["bands"]), (False, []), bad)
+            self.assertIsNone(b["sfi"], bad)
+            self.assertEqual(b["ratings_unavailable_reason"], "bad_solar_flux", bad)
+            self.assertIsNotNone(b["k_index"], "other figures still shown")
+
+    def test_sfi_at_floor_is_rated(self):
+        src, _ = make(Net(hamqsl=HAMQSL.replace(b"<solarflux>123</solarflux>", b"<solarflux>50</solarflux>")), NOON)
+        b = src.block()
+        self.assertEqual((b["ratings_available"], b["sfi"], b["ratings_unavailable_reason"]), (True, 50, None))
+
+    def test_missing_k_reason(self):
+        src, _ = make(Net(hamqsl=HAMQSL.replace(b"<kindex>", b"<kindex_x>").replace(b"</kindex>", b"</kindex_x>")), NOON)
+        b = src.block()
+        self.assertEqual((b["ratings_available"], b["ratings_unavailable_reason"]), (False, "no_k_index"))
+
     def test_never_reached_then_stale_then_unavailable(self):
         net = Net(hamqsl=urllib.error.URLError("offline"))
         src, clock = make(net, NOON)
@@ -234,7 +255,7 @@ class EngineCopy(unittest.TestCase):
 
     def test_model_file_versions(self):
         m = fp.load_model()
-        self.assertEqual((m["model_version"], m["field_day"]["version"]), ("2026-11-17-v3", "2026-11-17-fd1"))
+        self.assertEqual((m["model_version"], m["field_day"]["version"]), ("2026-12-13-v3.1", "2026-11-17-fd1"))
 
 
 class VersionCheck(unittest.TestCase):
@@ -242,7 +263,7 @@ class VersionCheck(unittest.TestCase):
     def setUp(self):
         self.settings = settings_mod.load(os.path.join(tempfile.mkdtemp(), "missing.json"))
         self.model = fp.load_model()
-        self.published = json.dumps({"model_version": "2026-11-17-v3",
+        self.published = json.dumps({"model_version": "2026-12-13-v3.1",
                                      "field_day": {"version": "2026-11-17-fd1"}}).encode()
 
     def check(self, reply):
@@ -251,19 +272,19 @@ class VersionCheck(unittest.TestCase):
 
     def test_current(self):
         c = self.check(self.published)
-        c.note_propmon("2026-11-17-v3")
+        c.note_propmon("2026-12-13-v3.1")
         b = c.block()
         self.assertEqual((b["status"], b["message"]), ("current", None))
 
     def test_propmon_newer(self):
         c = self.check(self.published)
-        c.note_propmon("2026-12-02-v4")
+        c.note_propmon("2027-01-02-v4")
         b = c.block()
         self.assertEqual(b["status"], "out_of_date")
-        self.assertIn("model 2026-12-02-v4", b["message"])
+        self.assertIn("model 2027-01-02-v4", b["message"])
 
     def test_field_day_scale_newer(self):
-        c = self.check(json.dumps({"model_version": "2026-11-17-v3", "field_day": {"version": "2027-06-01-fd2"}}).encode())
+        c = self.check(json.dumps({"model_version": "2026-12-13-v3.1", "field_day": {"version": "2027-06-01-fd2"}}).encode())
         b = c.block()
         self.assertEqual(b["status"], "out_of_date")
         self.assertIn("Field Day scale 2027-06-01-fd2", b["message"])
@@ -281,13 +302,13 @@ class VersionCheck(unittest.TestCase):
     def test_unknown_offline(self):
         b = self.check(urllib.error.URLError("offline")).block()
         self.assertEqual((b["status"], b["message"]), ("unknown", None))
-        self.assertEqual(b["model_version"], "2026-11-17-v3")
+        self.assertEqual(b["model_version"], "2026-12-13-v3.1")
 
     def test_never_switches_the_model(self):
         c = self.check(json.dumps({"model_version": "2027-01-01-v9"}).encode())
         c.block()
-        self.assertEqual(c.mine[0], "2026-11-17-v3")
-        self.assertEqual(fp.load_model()["model_version"], "2026-11-17-v3")
+        self.assertEqual(c.mine[0], "2026-12-13-v3.1")
+        self.assertEqual(fp.load_model()["model_version"], "2026-12-13-v3.1")
 
 
 class ModeSwitch(unittest.TestCase):
@@ -297,7 +318,7 @@ class ModeSwitch(unittest.TestCase):
 
         class Home:
             def block(self):
-                return {"source": "PropMon", "model_version": "2026-12-02-v4", "bands": []}
+                return {"source": "PropMon", "model_version": "2027-01-02-v4", "bands": []}
 
         class Field:
             def block(self):

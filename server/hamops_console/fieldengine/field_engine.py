@@ -26,8 +26,9 @@ Inputs the field station must supply (PropMon gets them from HamQSL/NOAA):
   kp_history  recent 3-hour planetary Kp readings [(datetime_utc, kp), ...]
               for the storm-recovery rule (NOAA noaa-planetary-k-index.json);
               pass [] if not available -- then no recovery hold is applied
-If sfi or k_index is missing, rate_all() returns no ratings ("unavailable"),
-never ten "poor" bands.
+If sfi or k_index is missing, or sfi is below the model's sfi_floor (bad
+data -- HamQSL once sent SFI 0), rate_all() returns no ratings
+("unavailable"), never ten "poor" bands.
 
 Two scales (pick with rate_all(..., scale=...)):
   "dx"         (default) PropMon's scale -- GOOD = DX on SSB, FAIR = DX on FT8
@@ -101,7 +102,21 @@ def load_model(path=None):
         raise ValueError(f"{path}: k_tiers must be in (0, 1] and never rise with K")
     if not m.get("model_version"):
         raise ValueError(f"{path}: model_version missing")
+    floor = m.get("sfi_floor")
+    if (not isinstance(floor, (int, float)) or isinstance(floor, bool)
+            or not math.isfinite(floor) or floor <= 0):
+        raise ValueError(f"{path}: sfi_floor must be a number above 0")
     return m
+
+
+def usable_sfi(sfi, model):
+    """The SFI if it is a real number at or above the model's sfi_floor,
+    otherwise None (same rule as PropMon, added 2026-12-13)."""
+    if isinstance(sfi, bool) or not isinstance(sfi, (int, float)):
+        return None
+    if not math.isfinite(sfi) or sfi < model["sfi_floor"]:
+        return None
+    return sfi
 
 
 def _sun_events(when_utc, lat, lon, tz):
@@ -181,11 +196,12 @@ def rate_all(sfi, k_index, kp_history, when_utc, lat, lon, tz, model, scale="dx"
     "scale_version", "available", "penalty", "bands": [{"band", "status",
     "tod"}, ...]}; a band with a fixed status (field_day 6m) also carries
     "note". "available" is False (and "bands" empty) when sfi or k_index is
-    missing."""
+    missing, or sfi is below the model's sfi_floor."""
     if when_utc.tzinfo is None:
         raise ValueError("when_utc must be timezone-aware (UTC)")
     bands, names, scale_version = _scale(model, scale)
     head = {"model_version": model["model_version"], "scale": scale, "scale_version": scale_version}
+    sfi = usable_sfi(sfi, model)
     if sfi is None or k_index is None:
         return {**head, "available": False, "penalty": None, "bands": []}
     penalty = effective_penalty(k_index, kp_history or [], when_utc, model)
